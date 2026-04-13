@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Báo cáo hiệu năng — Luồng Mua Vé Xem Phim | ZaloPay</title>
+<style>
+  :root {
+    --blue: #0068FF;
+    --blue-light: #E8F1FF;
+    --green: #00B894;
+    --orange: #F39C12;
+    --red: #E74C3C;
+    --gray-50: #F8FAFC;
+    --gray-100: #F1F5F9;
+    --gray-200: #E2E8F0;
+    --gray-300: #CBD5E1;
+    --gray-500: #64748B;
+    --gray-700: #334155;
+    --gray-900: #0F172A;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--gray-50);
+    color: var(--gray-900);
+    line-height: 1.6;
+  }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 40px 24px; }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #0068FF 0%, #0052CC 100%);
+    color: white;
+    border-radius: 16px;
+    padding: 36px 40px;
+    margin-bottom: 32px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::after {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 200px; height: 200px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 50%;
+  }
+  .header h1 { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+  .header p { opacity: 0.85; font-size: 14px; }
+  .header .badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.18);
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    margin-top: 12px;
+    backdrop-filter: blur(4px);
+  }
+
+  /* Meta cards row */
+  .meta-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .meta-card {
+    background: white;
+    border-radius: 12px;
+    padding: 20px 24px;
+    border: 1px solid var(--gray-200);
+  }
+  .meta-card .label { font-size: 12px; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+  .meta-card .value { font-size: 20px; font-weight: 700; margin-top: 4px; color: var(--gray-900); }
+  .meta-card .sub { font-size: 13px; color: var(--gray-500); margin-top: 2px; }
+
+  /* Section */
+  .section {
+    background: white;
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 24px;
+    border: 1px solid var(--gray-200);
+  }
+  .section-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-title .icon {
+    width: 32px; height: 32px;
+    background: var(--blue-light);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+
+  /* Total duration hero */
+  .total-hero {
+    text-align: center;
+    padding: 32px 0 24px;
+  }
+  .total-hero .big-number {
+    font-size: 56px;
+    font-weight: 800;
+    color: var(--blue);
+    line-height: 1;
+  }
+  .total-hero .big-number span { font-size: 24px; font-weight: 600; }
+  .total-hero .desc { color: var(--gray-500); font-size: 14px; margin-top: 8px; }
+
+  /* Flow timeline */
+  .flow-bar {
+    display: flex;
+    height: 48px;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 24px 0 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .flow-bar .seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 11px;
+    font-weight: 600;
+    transition: opacity 0.2s;
+    cursor: default;
+    position: relative;
+    min-width: 28px;
+  }
+  .flow-bar .seg:hover { opacity: 0.85; }
+  .flow-bar .seg .seg-tooltip {
+    display: none;
+    position: absolute;
+    bottom: 56px;
+    background: var(--gray-900);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    white-space: nowrap;
+    z-index: 10;
+  }
+  .flow-bar .seg:hover .seg-tooltip { display: block; }
+
+  .flow-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .flow-legend .item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--gray-700);
+  }
+  .flow-legend .dot {
+    width: 10px; height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  /* Phase table */
+  .phase-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .phase-table th {
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--gray-500);
+    font-weight: 600;
+    padding: 10px 16px;
+    border-bottom: 2px solid var(--gray-200);
+  }
+  .phase-table th:not(:first-child) { text-align: right; }
+  .phase-table td {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--gray-100);
+    font-size: 14px;
+  }
+  .phase-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .phase-table tr:last-child td { border-bottom: none; }
+  .phase-table tr:hover { background: var(--gray-50); }
+
+  .phase-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+  }
+  .phase-dot {
+    width: 8px; height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .phase-num { font-weight: 700; }
+  .phase-bar-cell { width: 30%; }
+  .phase-bar-bg {
+    background: var(--gray-100);
+    border-radius: 6px;
+    height: 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .phase-bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 0.6s ease;
+  }
+
+  /* Highlight row */
+  .highlight-row td { background: #FFF8E1; }
+
+  /* Waterfall */
+  .waterfall { margin-top: 16px; }
+  .wf-row {
+    display: grid;
+    grid-template-columns: 120px 60px 1fr 50px;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--gray-100);
+    font-size: 13px;
+  }
+  .wf-row:last-child { border-bottom: none; }
+  .wf-label { font-weight: 600; color: var(--gray-700); }
+  .wf-ms { font-variant-numeric: tabular-nums; color: var(--gray-500); font-size: 12px; }
+  .wf-track { position: relative; height: 28px; background: var(--gray-50); border-radius: 6px; }
+  .wf-block {
+    position: absolute;
+    height: 100%;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 11px;
+    font-weight: 600;
+    min-width: 24px;
+  }
+  .wf-pct { font-size: 12px; font-weight: 700; color: var(--gray-700); text-align: right; }
+
+  /* Insight cards */
+  .insights {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .insight-card {
+    border-radius: 12px;
+    padding: 20px;
+    border-left: 4px solid;
+  }
+  .insight-card.warn { background: #FFF8E1; border-color: var(--orange); }
+  .insight-card.ok { background: #E8F8F5; border-color: var(--green); }
+  .insight-card.info { background: var(--blue-light); border-color: var(--blue); }
+  .insight-card .insight-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .insight-card .insight-body { font-size: 13px; color: var(--gray-700); }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    color: var(--gray-500);
+    font-size: 12px;
+    margin-top: 16px;
+    padding: 16px 0;
+  }
+
+  /* Print */
+  @media print {
+    body { background: white; }
+    .container { padding: 0; }
+    .section { break-inside: avoid; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>Báo Cáo Hiệu Năng — Luồng Mua Vé Xem Phim</h1>
+    <p>ZaloPay Mini App &bull; Đo lường trải nghiệm người dùng end-to-end</p>
+    <div class="badge">Ngày tạo: 09/04/2026 &bull; Suite ID: suite-1775725342328</div>
+  </div>
+
+  <!-- Meta -->
+  <div class="meta-row">
+    <div class="meta-card">
+      <div class="label">Thiết bị kiểm thử</div>
+      <div class="value">Samsung SM-A035F</div>
+      <div class="sub">Android 13 (API 33)</div>
+    </div>
+    <div class="meta-card">
+      <div class="label">Kịch bản</div>
+      <div class="value">Mua Vé Xem Phim</div>
+      <div class="sub">7 màn hình &bull; luồng end-to-end</div>
+    </div>
+    <div class="meta-card">
+      <div class="label">Số lần chạy</div>
+      <div class="value">1 lần</div>
+      <div class="sub">Tỷ lệ thành công: 100%</div>
+    </div>
+    <div class="meta-card">
+      <div class="label">Tổng thời gian</div>
+      <div class="value" style="color: var(--blue);">9.794s</div>
+      <div class="sub">Từ mở app đến hoàn tất</div>
+    </div>
+  </div>
+
+  <!-- 1. Tổng quan -->
+  <div class="section">
+    <div class="section-title">
+      <div class="icon">&#9201;</div>
+      Tổng Quan Thời Gian
+    </div>
+
+    <div class="total-hero">
+      <div class="big-number">9.794<span>s</span></div>
+      <div class="desc">Tổng thời gian hoàn tất luồng mua vé xem phim</div>
+    </div>
+
+    <!-- Stacked bar -->
+    <div class="flow-bar">
+      <div class="seg" style="width:44.85%;background:#0068FF;"><span>Home</span><div class="seg-tooltip">Home: 4,393ms (44.9%)</div></div>
+      <div class="seg" style="width:11.46%;background:#00B894;"><div class="seg-tooltip">Film Info: 1,122ms (11.5%)</div></div>
+      <div class="seg" style="width:19.83%;background:#F39C12;">Chọn Suất<div class="seg-tooltip">Chọn Suất: 1,942ms (19.8%)</div></div>
+      <div class="seg" style="width:7.73%;background:#E74C3C;"><div class="seg-tooltip">Seat Map: 757ms (7.7%)</div></div>
+      <div class="seg" style="width:10.35%;background:#8E44AD;"><div class="seg-tooltip">Concession: 1,014ms (10.4%)</div></div>
+      <div class="seg" style="width:1.72%;background:#2C3E50;"><div class="seg-tooltip">TTTT: 168ms (1.7%)</div></div>
+      <div class="seg" style="width:4.06%;background:#16A085;"><div class="seg-tooltip">TTAT: 398ms (4.1%)</div></div>
+    </div>
+
+    <div class="flow-legend">
+      <div class="item"><div class="dot" style="background:#0068FF;"></div>Home (44.9%)</div>
+      <div class="item"><div class="dot" style="background:#00B894;"></div>Film Info (11.5%)</div>
+      <div class="item"><div class="dot" style="background:#F39C12;"></div>Chọn Suất (19.8%)</div>
+      <div class="item"><div class="dot" style="background:#E74C3C;"></div>Seat Map (7.7%)</div>
+      <div class="item"><div class="dot" style="background:#8E44AD;"></div>Concession (10.4%)</div>
+      <div class="item"><div class="dot" style="background:#2C3E50;"></div>TTTT (1.7%)</div>
+      <div class="item"><div class="dot" style="background:#16A085;"></div>TTAT (4.1%)</div>
+    </div>
+  </div>
+
+  <!-- 2. Chi tiết từng màn hình -->
+  <div class="section">
+    <div class="section-title">
+      <div class="icon">&#128202;</div>
+      Chi Tiết Từng Màn Hình
+    </div>
+
+    <table class="phase-table">
+      <thead>
+        <tr>
+          <th style="width:5%">#</th>
+          <th style="width:22%">Màn hình</th>
+          <th style="width:12%">Thời gian</th>
+          <th style="width:10%">Tỷ trọng</th>
+          <th class="phase-bar-cell">Biểu đồ</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="highlight-row">
+          <td><span class="phase-num">1</span></td>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#0068FF;"></div>Home</div></td>
+          <td><strong>4,393 ms</strong></td>
+          <td><strong>44.9%</strong></td>
+          <td class="phase-bar-cell"><div class="phase-bar-bg"><div class="phase-bar-fill" style="width:100%;background:#0068FF;"></div></div></td>
+        </tr>
+        <tr>
+          <td><span class="phase-num">2</span></td>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#00B894;"></div>Film Info</div></td>
+          <td>1,122 ms</td>
+          <td>11.5%</td>
+          <td class="phase-bar-cell"><div class="phase-bar-bg"><div class="phase-bar-fill" style="width:25.5%;background:#00B894;"></div></div></td>
+        </tr>
+        <tr>
+          <td><span class="phase-num">3</span></td>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#F39C12;"></div>Chọn Suất</div></td>
+          <td>1,942 ms</td>
+          <td>19.8%</td>
+          <td class="phase-bar-cell"><div class="phase-bar-bg"><div class="phase-bar-fill" style="width:44.2%;background:#F39C12;"></div></div></td>
+        </tr>
+        <tr>
+          <td><span class="phase-num">4</span></td>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#E74C3C;"></div>Seat Map</div></td>
+          <td>757 ms</td>
+          <td>7.7%</td>
+          <td class="phase-bar-cell"><div class="phase-bar-bg"><div class="phase-bar-fill" style="width:17.2%;background:#E74C3C;"></div></div></td>
+        </tr>
+        <tr>
+          <td><span class="phase-num">5</span></td>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#8E44AD;"></div>Concession</div></td>
+          <td>1,014 ms</td>
+          <td>10.4%</td>
+          <td class="phase-bar-cell"><div class="phase-bar-bg"><div class="phase-bar-fill" style="width:23.1%;background:#8E44AD;"></div></div></td>
+        </tr>
+        <tr>
+          <td><span class="phase-num">6</span></td>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#2C3E50;"></div>Thông Tin Thanh Toán</div></td>
+          <td>168 ms</td>
+          <td>1.7%</td>
+          <td class="phase-bar-cell"><div class="phase-bar-bg"><div class="phase-bar-fill" style="width:3.8%;background:#2C3E50;"></div></div></td>
+        </tr>
+        <tr>
+          <td><span class="phase-num">7</span></td>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#16A085;"></div>Thực Hiện Thanh Toán</div></td>
+          <td>398 ms</td>
+          <td>4.1%</td>
+          <td class="phase-bar-cell"><div class="phase-bar-bg"><div class="phase-bar-fill" style="width:9.1%;background:#16A085;"></div></div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 3. Waterfall -->
+  <div class="section">
+    <div class="section-title">
+      <div class="icon">&#128640;</div>
+      Waterfall — Dòng Thời Gian Tuần Tự
+    </div>
+    <p style="color:var(--gray-500);font-size:13px;margin-bottom:16px;">Hiển thị thứ tự và thời lượng từng bước trong luồng mua vé (tổng cộng 9,794 ms).</p>
+
+    <div class="waterfall">
+      <!-- Home: 0 -> 4393 -->
+      <div class="wf-row">
+        <div class="wf-label">Home</div>
+        <div class="wf-ms">4,393ms</div>
+        <div class="wf-track">
+          <div class="wf-block" style="left:0%;width:44.85%;background:#0068FF;">4.39s</div>
+        </div>
+        <div class="wf-pct">44.9%</div>
+      </div>
+      <!-- Film Info: 4393 -> 5515 -->
+      <div class="wf-row">
+        <div class="wf-label">Film Info</div>
+        <div class="wf-ms">1,122ms</div>
+        <div class="wf-track">
+          <div class="wf-block" style="left:44.85%;width:11.46%;background:#00B894;">1.12s</div>
+        </div>
+        <div class="wf-pct">11.5%</div>
+      </div>
+      <!-- Chon Suat: 5515 -> 7457 -->
+      <div class="wf-row">
+        <div class="wf-label">Chọn Suất</div>
+        <div class="wf-ms">1,942ms</div>
+        <div class="wf-track">
+          <div class="wf-block" style="left:56.31%;width:19.83%;background:#F39C12;">1.94s</div>
+        </div>
+        <div class="wf-pct">19.8%</div>
+      </div>
+      <!-- Seat Map: 7457 -> 8214 -->
+      <div class="wf-row">
+        <div class="wf-label">Seat Map</div>
+        <div class="wf-ms">757ms</div>
+        <div class="wf-track">
+          <div class="wf-block" style="left:76.14%;width:7.73%;background:#E74C3C;"></div>
+        </div>
+        <div class="wf-pct">7.7%</div>
+      </div>
+      <!-- Concession: 8214 -> 9228 -->
+      <div class="wf-row">
+        <div class="wf-label">Concession</div>
+        <div class="wf-ms">1,014ms</div>
+        <div class="wf-track">
+          <div class="wf-block" style="left:83.87%;width:10.35%;background:#8E44AD;">1.01s</div>
+        </div>
+        <div class="wf-pct">10.4%</div>
+      </div>
+      <!-- TTTT: 9228 -> 9396 -->
+      <div class="wf-row">
+        <div class="wf-label">Thanh Toán</div>
+        <div class="wf-ms">168ms</div>
+        <div class="wf-track">
+          <div class="wf-block" style="left:94.22%;width:1.72%;background:#2C3E50;"></div>
+        </div>
+        <div class="wf-pct">1.7%</div>
+      </div>
+      <!-- TTAT: 9396 -> 9794 -->
+      <div class="wf-row">
+        <div class="wf-label">Hoàn Tất</div>
+        <div class="wf-ms">398ms</div>
+        <div class="wf-track">
+          <div class="wf-block" style="left:95.94%;width:4.06%;background:#16A085;"></div>
+        </div>
+        <div class="wf-pct">4.1%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Nhận xét & Đề xuất -->
+  <div class="section">
+    <div class="section-title">
+      <div class="icon">&#128161;</div>
+      Nhận Xét & Đề Xuất
+    </div>
+
+    <div class="insights">
+      <div class="insight-card warn">
+        <div class="insight-title">&#9888;&#65039; Bottleneck: Màn hình Home</div>
+        <div class="insight-body">
+          Chiếm <strong>44.9%</strong> tổng thời gian (4.39s). Đây là điểm nghẽn lớn nhất. Cần ưu tiên tối ưu thời gian tải trang Home — có thể do khởi tạo Mini App, tải tài nguyên, hoặc gọi API danh sách phim.
+        </div>
+      </div>
+      <div class="insight-card warn">
+        <div class="insight-title">&#9888;&#65039; Chọn Suất chiếu chậm</div>
+        <div class="insight-body">
+          Bước Chọn Suất mất <strong>1.94s</strong> (19.8%), cao thứ 2 trong luồng. Kiểm tra API lấy danh sách suất chiếu & rạp có thể lazy-load hoặc cache được không.
+        </div>
+      </div>
+      <div class="insight-card ok">
+        <div class="insight-title">&#10004;&#65039; Thanh toán rất nhanh</div>
+        <div class="insight-body">
+          Hai bước cuối (Thông tin thanh toán + Thực hiện thanh toán) chỉ mất tổng <strong>566ms</strong> (5.8%). Luồng thanh toán đã được tối ưu tốt.
+        </div>
+      </div>
+      <div class="insight-card info">
+        <div class="insight-title">&#128269; Cần thêm dữ liệu</div>
+        <div class="insight-body">
+          Hiện chỉ có 1 lần chạy. Khuyến nghị chạy thêm <strong>10-20 lần</strong> để có P90/P95 chính xác hơn và phát hiện các trường hợp bất thường (outlier).
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Bảng thống kê đầy đủ -->
+  <div class="section">
+    <div class="section-title">
+      <div class="icon">&#128200;</div>
+      Bảng Thống Kê Đầy Đủ (ms)
+    </div>
+    <div style="overflow-x:auto;">
+    <table class="phase-table">
+      <thead>
+        <tr>
+          <th>Màn hình</th>
+          <th>Avg</th>
+          <th>Median</th>
+          <th>P90</th>
+          <th>P95</th>
+          <th>Max</th>
+          <th>Samples</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="highlight-row">
+          <td><div class="phase-name"><div class="phase-dot" style="background:#0068FF;"></div>Home</div></td>
+          <td>4,393</td><td>4,393</td><td>4,393</td><td>4,393</td><td>4,393</td><td>1</td>
+        </tr>
+        <tr>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#00B894;"></div>Film Info</div></td>
+          <td>1,122</td><td>1,122</td><td>1,122</td><td>1,122</td><td>1,122</td><td>1</td>
+        </tr>
+        <tr>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#F39C12;"></div>Chọn Suất</div></td>
+          <td>1,942</td><td>1,942</td><td>1,942</td><td>1,942</td><td>1,942</td><td>1</td>
+        </tr>
+        <tr>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#E74C3C;"></div>Seat Map</div></td>
+          <td>757</td><td>757</td><td>757</td><td>757</td><td>757</td><td>1</td>
+        </tr>
+        <tr>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#8E44AD;"></div>Concession</div></td>
+          <td>1,014</td><td>1,014</td><td>1,014</td><td>1,014</td><td>1,014</td><td>1</td>
+        </tr>
+        <tr>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#2C3E50;"></div>Thông Tin Thanh Toán</div></td>
+          <td>168</td><td>168</td><td>168</td><td>168</td><td>168</td><td>1</td>
+        </tr>
+        <tr>
+          <td><div class="phase-name"><div class="phase-dot" style="background:#16A085;"></div>Thực Hiện Thanh Toán</div></td>
+          <td>398</td><td>398</td><td>398</td><td>398</td><td>398</td><td>1</td>
+        </tr>
+        <tr style="background:var(--blue-light);font-weight:700;">
+          <td>TỔNG CỘNG</td>
+          <td>9,794</td><td>9,794</td><td>9,794</td><td>9,794</td><td>9,794</td><td>1</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="footer">
+    Báo cáo được tạo tự động &bull; ZaloPay Performance Testing &bull; 04/2026
+  </div>
+
+</div>
+</body>
+</html>
